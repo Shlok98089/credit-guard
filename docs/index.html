@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credit Guard - stop your Claude credits from running out</title>
+<meta name="description" content="A small Python library that checks the price of each Claude API call before making it.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fbfaf8; --card: #ffffff; --text: #1d1c1a; --muted: #625e57; --line: #e3dfd7;
+    --accent: #a8481f; --on-accent: #ffffff; --code: #f2efe9; --good: #1f7a45; --bad: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161513; --card: #1f1e1b; --text: #ece9e3; --muted: #aaa59b; --line: #35332e;
+      --accent: #f0905f; --on-accent: #1d1108; --code: #2a2824; --good: #6fd69a; --bad: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6;
+         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 840px; margin: 0 auto; padding: 0 20px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 16px 0; font-size: .95rem; }
+  nav strong { margin-right: auto; }
+  a { color: var(--accent); }
+  header { padding: 40px 0 24px; text-align: center; }
+  h1 { font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.15; margin: 0 0 16px; }
+  h2 { font-size: 1.6rem; margin: 0 0 10px; }
+  h3 { font-size: 1.05rem; margin: 0 0 6px; }
+  section { padding: 36px 0; border-top: 1px solid var(--line); }
+  .lead { font-size: 1.15rem; color: var(--muted); max-width: 560px; margin: 0 auto 24px; }
+  .muted { color: var(--muted); }
+  .small { font-size: .9rem; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; min-width: 0; }
+  button, .button { font: inherit; cursor: pointer; border-radius: 8px; padding: 10px 16px;
+                    border: 1px solid var(--line); background: var(--card); color: var(--text); text-decoration: none; }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  input, select { font: inherit; width: 100%; padding: 9px 10px; border-radius: 8px;
+                  border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  label { display: block; font-size: .9rem; color: var(--muted); }
+  label input, label select { margin-top: 4px; color: var(--text); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .meter { margin: 14px 0; }
+  .meter div:first-child { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; font-size: .9rem; }
+  .track { height: 12px; background: var(--code); border-radius: 6px; overflow: hidden; }
+  .fill { height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+  .fill.full { background: var(--bad); }
+  #log { list-style: none; padding: 0; margin: 14px 0 0; max-height: 300px; overflow-y: auto; }
+  #log li { border-left: 4px solid var(--line); background: var(--code); border-radius: 6px;
+            padding: 8px 12px; margin-bottom: 8px; font-size: .92rem; overflow-wrap: anywhere; }
+  #log li.ok { border-color: var(--accent); }
+  #log li.cache { border-color: var(--good); }
+  #log li.blocked { border-color: var(--bad); }
+  .tag { font-weight: 700; }
+  .blocked .tag { color: var(--bad); }
+  .cache .tag { color: var(--good); }
+  pre { background: var(--code); border-radius: 10px; padding: 14px; overflow-x: auto; font-size: .85rem; margin: 8px 0; }
+  code { font-family: ui-monospace, Consolas, Menlo, monospace; }
+  .big { font-size: 1.7rem; font-weight: 700; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 40px; text-align: center; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .fill { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav>
+  <strong>Credit Guard</strong>
+  <a href="#demo">Demo</a>
+  <a href="#planner">Planner</a>
+  <a href="#skill">Skill</a>
+  <a href="#install">Install</a>
+</nav>
+
+<header>
+  <h1>Stop your Claude credits from running out</h1>
+  <p class="lead">Credit Guard is a small Python library that checks the price of every Claude call <em>before</em> it is made, and blocks the call if it would break your budget.</p>
+  <a class="button primary" href="#demo">Try the demo</a>
+</header>
+
+<main>
+
+<section id="problem">
+  <h2>The problem</h2>
+  <p>Every call to Claude costs a little money. Student credits are limited, and they can vanish before the project is finished.</p>
+  <div class="grid">
+    <div class="card"><h3>Loops</h3><p class="muted">One bug calls the API again and again while you are away from the screen.</p></div>
+    <div class="card"><h3>Spam</h3><p class="muted">One keen user, or one bored one, keeps pressing Ask and uses everyone's share.</p></div>
+    <div class="card"><h3>Testing</h3><p class="muted">Every run while you fix your code pays for a real answer you did not need.</p></div>
+  </div>
+</section>
+
+<section id="demo">
+  <h2>Live demo</h2>
+  <p class="muted">A pretend chatbot that runs only in your browser. No API calls and no key. The limits are tiny so you can reach them fast. Prices are for Claude Haiku.</p>
+
+  <div class="card">
+    <div class="grid">
+      <label>Student
+        <select id="user">
+          <option value="user-1">user-1</option>
+          <option value="user-2">user-2</option>
+          <option value="user-3">user-3</option>
+        </select>
+      </label>
+      <label>Question
+        <input id="question" list="ideas" value="What is a list in Python?" autocomplete="off">
+        <datalist id="ideas">
+          <option value="What is a list in Python?"></option>
+          <option value="What does a for loop do?"></option>
+          <option value="What is a dictionary?"></option>
+        </datalist>
+      </label>
+    </div>
+    <div class="row">
+      <button type="button" class="primary" id="ask">Ask</button>
+      <button type="button" id="same">Cache hit: ask it twice</button>
+      <button type="button" id="loop">Run a buggy loop</button>
+      <button type="button" id="reset">Reset</button>
+    </div>
+
+    <div class="meter">
+      <div><span>Everyone today</span><span id="dayText"></span></div>
+      <div class="track"><div class="fill" id="dayBar"></div></div>
+    </div>
+    <div class="meter">
+      <div><span id="userLabel"></span><span id="userText"></span></div>
+      <div class="track"><div class="fill" id="userBar"></div></div>
+    </div>
+    <p>Answer cache: <strong id="saved"></strong></p>
+    <ul id="log" aria-live="polite"></ul>
+  </div>
+  <p class="muted small">Before each new call, the guard assumes the reply could use all 300 tokens allowed. That is why it can block you while the bar is not quite full. Cached answers are free, so they work even after you are blocked.</p>
+</section>
+
+<section id="planner">
+  <h2>Cost planner</h2>
+  <p class="muted">The same prices and formula as <code>plan_monthly_cost</code> in the library. A month is 30 days.</p>
+  <div class="card">
+    <form id="plan" class="grid">
+      <label>Model
+        <select name="model">
+          <option value="claude-haiku-5-5">Haiku 5.5 (cheapest)</option>
+          <option value="claude-sonnet-5-6">Sonnet 5.6</option>
+          <option value="claude-opus-5-6">Opus 5.6</option>
+        </select>
+      </label>
+      <label>Users per day<input type="number" name="users" min="0" value="50"></label>
+      <label>Questions per user per day<input type="number" name="questions" min="0" value="5"></label>
+      <label>Prompt length (characters)<input type="number" name="chars" min="0" value="400"></label>
+      <label>Reply length (tokens)<input type="number" name="reply" min="0" value="200"></label>
+      <label>max_tokens you will send<input type="number" name="max" min="1" value="300"></label>
+    </form>
+    <div class="grid" style="margin-top:18px" aria-live="polite">
+      <div><div class="muted small">Estimated monthly cost</div><div class="big" id="monthly"></div></div>
+      <div><div class="muted small">Suggested daily limit</div><div class="big" id="daily"></div></div>
+      <div><div class="muted small">Suggested per-user daily limit</div><div class="big" id="perUser"></div></div>
+    </div>
+    <p class="small" id="warn" style="color:var(--bad)"></p>
+  </div>
+  <p class="muted small">Prices checked on 2026-12-22. They can change, so check the <a href="https://platform.claude.com/docs/en/about-claude/pricing">pricing page</a>. This is an estimate: about 4 characters make one token.</p>
+</section>
+
+<section id="skill">
+  <h2>Safe Builder skill</h2>
+  <p>A skill for Claude Code. When you ask it to build an app that uses Claude, it builds it the safe way: every call goes through Credit Guard, test mode stays on, keys stay in <code>.env</code>, Haiku is the default, limits are set, and it asks you before going live.</p>
+  <p class="muted">You ask: <em>"Build me a study helper that answers Python questions using Claude."</em></p>
+  <div class="grid">
+    <div class="card">
+      <h3>Before: without the skill</h3>
+<pre><code>import anthropic
+
+client = anthropic.Anthropic(
+    api_key="your-key-here")
+
+while True:
+    q = input("Question: ")
+    reply = client.messages.create(
+        model="claude-opus-5-6",
+        max_tokens=4000,
+        messages=[{"role": "user",
+                   "content": q}])
+    print(reply.content)</code></pre>
+      <p class="muted small">An example of risky code: key in the file, costly model, no limit.</p>
+    </div>
+    <div class="card">
+      <h3>After: with the skill</h3>
+<pre><code>budget = BudgetGuard(
+    daily_limit=0.10,
+    monthly_limit=1.00,
+    per_user_daily_limit=0.05,
+    path="credit_guard_spending.json")
+client = GuardedClient(
+    budget, test_mode=True)
+
+while True:
+    q = input("Question: ")
+    try:
+        print(client.ask(q, user="user-1"))
+    except BudgetExceededError:
+        print("Budget used up.")</code></pre>
+      <p class="muted small">Key kept in <code>.env</code>, Haiku, limits, and free while testing.</p>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>Install</h2>
+  <p>You need Python 3.10 or newer. Download the project, then run these one at a time inside its folder.</p>
+<pre><code>git clone https://github.com/YOUR-USERNAME/credit-guard.git
+cd credit-guard
+pip install -r requirements.txt</code></pre>
+  <h3>Quick start (test mode, free)</h3>
+  <p class="muted">Save this as <code>quickstart.py</code> in the project folder and run <code>python quickstart.py</code>.</p>
+<pre><code>from credit_guard.budget import BudgetExceededError, BudgetGuard
+from credit_guard.client import GuardedClient
+
+budget = BudgetGuard(daily_limit=0.10, monthly_limit=1.00, path="credit_guard_spending.json")
+client = GuardedClient(budget)  # test mode is on by default: no key, no cost
+try:
+    print(client.ask("What is Python?", user="user-1"))
+    print(f"Spent today: ${budget.spent_today():.6f}")
+except BudgetExceededError as error:
+    print(f"Blocked: {error}")</code></pre>
+  <h3>Add the Claude Code skill</h3>
+  <p class="muted">Windows (PowerShell):</p>
+<pre><code>New-Item -ItemType Directory -Force "$HOME\.claude\skills"
+Copy-Item -Recurse -Force skills\safe-builder "$HOME\.claude\skills\"</code></pre>
+  <p class="muted">Mac or Linux:</p>
+<pre><code>mkdir -p ~/.claude/skills &amp;&amp; cp -r skills/safe-builder ~/.claude/skills/</code></pre>
+  <p class="muted small">Credit Guard is a helpful guard, not a bank lock. It only counts calls made through it, so also watch your usage in the Claude Console.</p>
+</section>
+
+</main>
+
+<footer class="muted">
+  <!-- Replace YOUR-USERNAME here and in the Install section. -->
+  <a href="https://github.com/YOUR-USERNAME/credit-guard">Credit Guard on GitHub</a>
+</footer>
+
+</div>
+
+<script>
+// Same numbers as credit_guard/pricing.py (US dollars per 1 million tokens).
+const PRICES = {
+  "claude-haiku-5-5": { input: 0.10, output: 0.50 },
+  "claude-sonnet-5-6": { input: 2.00, output: 10.00 },
+  "claude-opus-5-6": { input: 4.00, output: 20.00 },
+};
+const LONG_PROMPT_LIMIT = 100000;
+const LONG_PROMPT_PRICES = { "claude-haiku-5-5": { input: 0.50, output: 2.50 } };
+
+function calculateCost(model, inputTokens, outputTokens) {
+  let price = PRICES[model];
+  if (LONG_PROMPT_PRICES[model] && inputTokens > LONG_PROMPT_LIMIT) price = LONG_PROMPT_PRICES[model];
+  return (inputTokens * price.input + outputTokens * price.output) / 1000000;
+}
+
+const $ = (id) => document.getElementById(id);
+const tokens = (chars) => Math.ceil(chars / 4);
+
+// ---------- Demo ----------
+const MODEL = "claude-haiku-5-5";
+const MAX_TOKENS = 300;
+const DAILY_LIMIT = 0.001;
+const USER_LIMIT = 0.0005;
+const ANSWERS = {
+  "what is a list in python?": "A list holds several items in order, like [1, 2, 3].",
+  "what does a for loop do?": "It repeats some code once for each item.",
+  "what is a dictionary?": "It stores pairs of keys and values, like {\"age\": 20}.",
+};
+
+let day, users, saved, cache;
+let loopCount = 0; // never reset, so every loop question is new
+
+const money = (x) => "$" + x.toFixed(6);
+const over = (spent, cost, limit) => Number((spent + cost).toFixed(10)) > limit;
+
+function addLog(kind, tag, text) {
+  const item = document.createElement("li");
+  item.className = kind;
+  const label = document.createElement("span");
+  label.className = "tag";
+  label.textContent = tag + " ";
+  item.append(label, text); // text nodes only, so typed input is never run as HTML
+  $("log").prepend(item);
+}
+
+function setBar(name, spent, limit) {
+  $(name + "Text").textContent = money(spent) + " of " + money(limit);
+  const bar = $(name + "Bar");
+  bar.style.width = Math.min(100, (spent / limit) * 100) + "%";
+  // Red once another full-length call would no longer fit.
+  bar.classList.toggle("full", over(spent, calculateCost(MODEL, 0, MAX_TOKENS), limit));
+}
+
+function draw() {
+  const user = $("user").value;
+  $("userLabel").textContent = user + " today";
+  setBar("day", day, DAILY_LIMIT);
+  setBar("user", users[user] || 0, USER_LIMIT);
+  $("saved").textContent = "saved " + money(saved);
+}
+
+// Returns false when the call was blocked.
+function ask(question) {
+  const user = $("user").value;
+  question = question.trim().replace(/\s+/g, " ");
+  if (!question) {
+    addLog("blocked", "EMPTY", "Type a question first.");
+    return false;
+  }
+
+  // 1. Already answered? Then it is free.
+  if (cache.has(question)) {
+    const hit = cache.get(question);
+    saved += hit.cost;
+    addLog("cache", "CACHE HIT", `${user}: "${question}" cost $0, saved ${money(hit.cost)}. ${hit.reply}`);
+    draw();
+    return true;
+  }
+
+  // 2. Guess the highest cost and check both limits.
+  const input = tokens([...question].length);
+  const estimate = calculateCost(MODEL, input, MAX_TOKENS);
+  const spent = users[user] || 0;
+  let reason = "";
+  if (over(day, estimate, DAILY_LIMIT)) reason = "the daily budget for everyone would be exceeded";
+  else if (over(spent, estimate, USER_LIMIT)) reason = `${user}'s daily limit would be exceeded (try another student)`;
+  if (reason) {
+    addLog("blocked", "BLOCKED", `${user}: "${question}" was not sent: ${reason}.`);
+    draw();
+    return false;
+  }
+
+  // 3. Pretend to get a reply, then record what it cost.
+  const reply = ANSWERS[question.toLowerCase()] || "(A pretend answer. The demo never calls Claude.)";
+  const cost = calculateCost(MODEL, input, 200);
+  day += cost;
+  users[user] = spent + cost;
+  cache.set(question, { reply, cost });
+  addLog("ok", "SENT", `${user}: "${question}" cost ${money(cost)}. ${reply}`);
+  draw();
+  return true;
+}
+
+function reset() {
+  day = 0; users = {}; saved = 0; cache = new Map();
+  $("log").replaceChildren();
+  draw();
+}
+
+$("ask").onclick = () => ask($("question").value);
+$("question").onkeydown = (event) => { if (event.key === "Enter") ask($("question").value); };
+$("same").onclick = () => { if (ask($("question").value)) ask($("question").value); };
+$("loop").onclick = () => {
+  // Each pass asks something new, so the cache cannot help. Stops at the block.
+  for (let i = 1; i <= 100; i++) {
+    if (!ask(`Loop question number ${++loopCount}`)) break;
+  }
+};
+$("reset").onclick = reset;
+$("user").onchange = draw;
+reset();
+
+// ---------- Planner (mirrors plan_monthly_cost in credit_guard/report.py) ----------
+function planMonthlyCost(model, usersPerDay, questionsPerUser, promptChars, replyTokens, maxTokens) {
+  const input = tokens(promptChars);
+  const perUserDay = calculateCost(model, input, replyTokens) * questionsPerUser;
+  const perDay = perUserDay * usersPerDay;
+  const longestCall = calculateCost(model, input, maxTokens);
+  return {
+    monthly: perDay * 30,
+    daily: perDay * 1.5 + longestCall,
+    perUser: perUserDay * 2 + longestCall,
+  };
+}
+
+function updatePlan() {
+  const form = $("plan").elements;
+  const number = (name) => Math.max(0, Number(form[name].value) || 0);
+  const plan = planMonthlyCost(form.model.value, number("users"), number("questions"),
+                               number("chars"), number("reply"), number("max"));
+  for (const key of ["monthly", "daily", "perUser"]) $(key).textContent = "$" + plan[key].toFixed(4);
+  $("warn").textContent = number("reply") > number("max")
+    ? "Reply length is above max_tokens, so real replies would be cut off." : "";
+}
+
+$("plan").oninput = updatePlan;
+$("plan").onsubmit = (event) => event.preventDefault();
+updatePlan();
+</script>
+</body>
+</html>

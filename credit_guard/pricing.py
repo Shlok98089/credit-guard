@@ -22,6 +22,10 @@ def calculate_cost(model, input_tokens, output_tokens):
         known = ", ".join(PRICES)
         raise ValueError(f"Unknown model '{model}'. Known models: {known}")
 
+    # A negative count would give a negative cost and hide real spending.
+    if input_tokens < 0 or output_tokens < 0:
+        raise ValueError("Token counts cannot be negative.")
+
     price = PRICES[model]
     if model in LONG_PROMPT_PRICES and input_tokens > LONG_PROMPT_LIMIT:
         price = LONG_PROMPT_PRICES[model]

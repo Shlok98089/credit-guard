@@ -1,5 +1,7 @@
 # Credit Guard
 
+[![tests passing](https://github.com/Shlok98089/credit-guard/actions/workflows/tests.yml/badge.svg)](https://github.com/Shlok98089/credit-guard/actions/workflows/tests.yml)
+
 Credit Guard is a Python library that protects student builders' Claude API credits.
 
 ## The problem

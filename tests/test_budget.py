@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import pytest
@@ -121,3 +122,52 @@ def test_broken_file_gives_clear_error(calendar, tmp_path, content):
     with pytest.raises(SpendingFileError, match="is broken"):
         make_saved_guard(calendar, path)
     assert path.read_text(encoding="utf-8") == content  # left untouched
+
+
+def test_extra_allows_a_blocked_call(calendar):
+    guard = make_guard(calendar)
+    guard.record(1.00)
+    with pytest.raises(BudgetExceededError):
+        guard.check(0.50)
+    guard.allow_extra(0.50, "demo tonight")
+    guard.check(0.50)  # allowed now
+    with pytest.raises(BudgetExceededError):
+        guard.check(0.51)  # but no more than the extra
+
+
+def test_extra_is_gone_the_next_day(calendar, tmp_path):
+    path = tmp_path / "spending.json"
+    make_saved_guard(calendar, path).allow_extra(0.50, "demo tonight")
+    calendar.day = date(2026, 1, 16)
+    with pytest.raises(BudgetExceededError, match="Daily"):
+        make_saved_guard(calendar, path).check(1.01)
+
+
+def test_reason_is_saved_and_extra_survives_restart(calendar, tmp_path):
+    path = tmp_path / "spending.json"
+    make_saved_guard(calendar, path).allow_extra(0.50, "demo tonight")
+
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["extras"] == [
+        {"date": "2026-01-15", "amount": 0.50, "reason": "demo tonight"}
+    ]
+    make_saved_guard(calendar, path).check(1.50)
+
+
+def test_extra_does_not_raise_monthly_limit(calendar):
+    guard = make_guard(calendar, daily_limit=1.00, monthly_limit=1.00)
+    guard.allow_extra(5.00, "demo tonight")
+    with pytest.raises(BudgetExceededError, match="Monthly"):
+        guard.check(1.50)
+
+
+@pytest.mark.parametrize(
+    "amount, reason",
+    [(0, "why"), (-1, "why"), (float("inf"), "why"), (1, ""), (1, "   ")],
+)
+def test_bad_extra_is_rejected(calendar, amount, reason):
+    guard = make_guard(calendar)
+    with pytest.raises(ValueError):
+        guard.allow_extra(amount, reason)
+    with pytest.raises(BudgetExceededError):
+        guard.check(1.01)

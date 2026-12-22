@@ -26,13 +26,14 @@ class BudgetGuard:
         self._today = today
         self._daily = {}  # "2026-01-15" -> dollars
         self._monthly = {}  # "2026-01" -> dollars
+        self._extras = []  # log of emergency overrides
         if path is not None:
             self._load()
 
     def check(self, cost):
         """Raise BudgetExceededError if this cost does not fit. Records nothing."""
         self._reject_negative(cost)
-        self._check_limit("Daily", self.spent_today(), cost, self.daily_limit)
+        self._check_limit("Daily", self.spent_today(), cost, self._limit_today())
         self._check_limit("Monthly", self.spent_this_month(), cost, self.monthly_limit)
 
     def record(self, cost):
@@ -44,11 +45,31 @@ class BudgetGuard:
         if self.path is not None:
             self._save()
 
+    def allow_extra(self, amount, reason):
+        """Emergency override: raise the daily limit by amount, for today only.
+
+        The monthly limit does not change.
+        """
+        if not self._is_amount(amount) or amount == 0:
+            raise ValueError("Extra amount must be a number above 0.")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("Please give a reason for the extra budget.")
+        self._extras.append(
+            {"date": self._day_key(), "amount": amount, "reason": reason.strip()}
+        )
+        if self.path is not None:
+            self._save()
+
     def spent_today(self):
         return self._daily.get(self._day_key(), 0)
 
     def spent_this_month(self):
         return self._monthly.get(self._month_key(), 0)
+
+    def _limit_today(self):
+        today = self._day_key()
+        extra = sum(e["amount"] for e in self._extras if e["date"] == today)
+        return self.daily_limit + extra
 
     def _day_key(self):
         return self._today().isoformat()  # like "2026-01-15"
@@ -70,6 +91,21 @@ class BudgetGuard:
             raise self._broken_file()
         self._daily = self._read_totals(data.get("daily"))
         self._monthly = self._read_totals(data.get("monthly"))
+        # Files saved before overrides existed have no "extras".
+        self._extras = self._read_extras(data.get("extras", []))
+
+    def _read_extras(self, extras):
+        if not isinstance(extras, list):
+            raise self._broken_file()
+        for entry in extras:
+            if not (
+                isinstance(entry, dict)
+                and isinstance(entry.get("date"), str)
+                and isinstance(entry.get("reason"), str)
+                and self._is_amount(entry.get("amount"))
+            ):
+                raise self._broken_file()
+        return extras
 
     def _read_totals(self, totals):
         if not isinstance(totals, dict):
@@ -88,7 +124,11 @@ class BudgetGuard:
         )
 
     def _save(self):
-        data = {"daily": self._daily, "monthly": self._monthly}
+        data = {
+            "daily": self._daily,
+            "monthly": self._monthly,
+            "extras": self._extras,
+        }
         # Write a temporary file first, then swap it in. If the program stops
         # halfway, the old file is still complete.
         temporary = f"{self.path}.tmp"

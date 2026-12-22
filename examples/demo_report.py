@@ -6,6 +6,7 @@ Run it from the project folder:  python -m examples.demo_report
 from credit_guard.budget import BudgetExceededError, BudgetGuard
 from credit_guard.client import GuardedClient
 from credit_guard.report import plan_monthly_cost, spending_report
+from credit_guard.saver import AnswerCache
 
 
 def main():
@@ -13,19 +14,21 @@ def main():
     budget = BudgetGuard(
         daily_limit=0.02, monthly_limit=1.00, per_user_daily_limit=0.005
     )
-    client = GuardedClient(budget)  # test mode is on by default
+    client = GuardedClient(budget, cache=AnswerCache())  # test mode is on
 
-    def ask(user, times):
-        for _ in range(times):
+    def ask(user, topics):
+        for topic in topics:
             try:
-                client.ask("What is Python?", max_tokens=2000, user=user)
+                client.ask(f"What is {topic}?", max_tokens=2000, user=user)
             except BudgetExceededError as error:
                 print(f"BLOCKED: {error}")
                 return
 
-    ask("asha", 8)  # asks too much and hits the per-user limit
-    ask("ben", 3)
-    ask("chen", 1)
+    # asha asks many different things and hits the per-user limit.
+    ask("asha", ["Python", "Git", "JSON", "a class", "a function", "a list"])
+    # ben and chen repeat some of those, so the cache answers for free.
+    ask("ben", ["Python", "Git", "a loop"])
+    ask("chen", ["Python", "JSON"])
     budget.allow_extra(0.01, "project demo tonight")
 
     print()

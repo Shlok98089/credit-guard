@@ -22,3 +22,7 @@ htmlcov/
 # Saved spending (your own usage data)
 credit_guard_spending.json
 credit_guard_spending.json.tmp
+
+# Cached answers (they come from users' questions)
+credit_guard_cache.json
+credit_guard_cache.json.tmp

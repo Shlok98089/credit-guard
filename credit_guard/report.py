@@ -17,6 +17,7 @@ def spending_report(budget):
         "SPENDING REPORT",
         _usage_line("Today", budget.spent_today(), budget.limit_today()),
         _usage_line("This month", budget.spent_this_month(), budget.monthly_limit),
+        f"Saved by Credit Guard: ${budget.total_saved():.6f}",
         "",
         "Top users today:",
     ]

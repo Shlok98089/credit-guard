@@ -14,6 +14,7 @@ Every call to Claude costs a little money. One bug in a loop, or a few keen user
 - Test mode with fake replies: no internet, no API key, no cost
 - Saves spending to a file, so it survives restarts
 - Emergency override, with a written reason
+- The Saver: remembers answers, tidies prompts and can ask for short replies
 - A spending report and a monthly cost planner
 
 ## Install
@@ -89,6 +90,29 @@ print(client.ask("What is Python?", max_tokens=300))
 
 Start with small limits. The default model is Haiku (`claude-haiku-5-5`), the cheapest one.
 
+## Saving money (the Saver)
+
+```python
+from credit_guard.budget import BudgetGuard
+from credit_guard.client import GuardedClient
+from credit_guard.saver import AnswerCache
+
+budget = BudgetGuard(1.00, 10.00)
+cache = AnswerCache("credit_guard_cache.json", expiry_days=7)
+client = GuardedClient(budget, cache=cache, short_replies=True)
+
+client.ask("What is Python?")
+client.ask("What is Python?")  # answered from the cache, free
+print(f"Saved: ${budget.total_saved():.6f}")
+```
+
+- **Answer cache:** the same model, prompt and `max_tokens` gives the saved reply, at no cost. Answers expire after `expiry_days`. Without a file name, the cache is kept in memory.
+- **Clean prompts (always on):** blank lines and extra spaces are removed. Indentation in code is kept, but repeated spaces inside a line become one.
+- **Short replies (off by default):** adds "Answer briefly." and limits replies to 150 tokens, so a long answer can be cut off.
+- **Savings:** the report shows "Saved by Credit Guard", a running total of what the cached calls would have cost.
+
+Do not use the cache when you want a new answer each time, or when answers depend on who is asking: everyone who sends the same prompt gets the same reply.
+
 ## Per-user limits
 
 Give each user their own daily limit, so one person cannot use up everything.
@@ -138,7 +162,7 @@ GuardedClient(budget).ask("What is Python?", user="user-1")
 print(spending_report(budget))
 ```
 
-It shows today and this month (spent, limit and %), the top users today, and the emergency extras.
+It shows today and this month (spent, limit and %), your total savings, the top users today, and the emergency extras.
 
 ## Planner
 
@@ -165,7 +189,7 @@ It gives the monthly cost, a suggested daily limit and a suggested per-user limi
 - **Keys are never written in code.** They go in `.env` only.
 - **Git ignores `.env`**, so your key is not uploaded. `.env.example` holds no real key.
 - **Never share your key** in chats, screenshots or GitHub issues. If it leaks, delete it in the Claude Console and make a new one.
-- **Git also ignores `credit_guard_spending.json`.** If you choose another file name, add it to `.gitignore`.
+- **Git also ignores `credit_guard_spending.json` and `credit_guard_cache.json`.** The cache holds replies to your users' questions. If you choose other file names, add them to `.gitignore`.
 
 ## Limits of Credit Guard
 
@@ -173,9 +197,9 @@ It is a helpful guard, not a bank lock. Also keep an eye on your usage in the Cl
 
 - The price before a call is a guess (about 4 characters per token), so a call can end slightly over a limit.
 - Without `path=`, spending is forgotten when your program stops.
-- Run one program at a time on a spending file. Two can overwrite each other's totals.
+- Run one program at a time on a spending or cache file. Two can overwrite each other's totals.
 - It only counts calls made through Credit Guard.
-- Prompt caching, batch requests and paid tools are not counted.
+- Claude's own prompt caching (not the same as the answer cache), batch requests and paid tools are not counted.
 - Prices were checked on 2026-12-22. Check the [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) and update `credit_guard/pricing.py` if they change.
 
 ## Run the tests

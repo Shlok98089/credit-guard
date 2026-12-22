@@ -40,6 +40,7 @@ class BudgetGuard:
         self._monthly = {}  # "2026-01" -> dollars
         self._extras = []  # log of emergency overrides
         self._users = {}  # "2026-01-15" -> {user name: dollars}
+        self._saved = 0  # dollars not spent thanks to cached answers, all time
         if path is not None:
             self._load()
 
@@ -85,6 +86,16 @@ class BudgetGuard:
         )
         if self.path is not None:
             self._save()
+
+    def record_saving(self, cost):
+        """Count a cost that was avoided. It does not use up any budget."""
+        self._reject_negative(cost)
+        self._saved += cost
+        if self.path is not None:
+            self._save()
+
+    def total_saved(self):
+        return self._saved
 
     def spent_today(self):
         return self._daily.get(self._day_key(), 0)
@@ -136,6 +147,10 @@ class BudgetGuard:
         self._monthly = self._read_totals(data.get("monthly"))
         # Files saved before overrides existed have no "extras".
         self._extras = self._read_extras(data.get("extras", []))
+        saved = data.get("saved", 0)
+        if not self._is_amount(saved):
+            raise self._broken_file()
+        self._saved = saved
         # Files saved before per-user limits existed have no "users".
         users = data.get("users", {})
         if not isinstance(users, dict):
@@ -177,6 +192,7 @@ class BudgetGuard:
             "monthly": self._monthly,
             "extras": self._extras,
             "users": self._users,
+            "saved": self._saved,
         }
         # Write a temporary file first, then swap it in. If the program stops
         # halfway, the old file is still complete.

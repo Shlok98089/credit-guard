@@ -39,6 +39,8 @@ def spending_report(budget):
 
 
 def _usage_line(label, spent, limit):
+    if not math.isfinite(limit):
+        return f"{label}: ${spent:.6f} (no limit saved)"
     percent = f"{spent / limit:.0%}" if limit > 0 else "n/a"
     return f"{label}: ${spent:.6f} of ${limit:.6f} ({percent})"
 

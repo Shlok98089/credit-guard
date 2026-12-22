@@ -41,6 +41,7 @@ class BudgetGuard:
         self._extras = []  # log of emergency overrides
         self._users = {}  # "2026-01-15" -> {user name: dollars}
         self._saved = 0  # dollars not spent thanks to cached answers, all time
+        self.saved_limits = {}  # limits found in the file, for the report command
         if path is not None:
             self._load()
 
@@ -151,6 +152,7 @@ class BudgetGuard:
         if not self._is_amount(saved):
             raise self._broken_file()
         self._saved = saved
+        self.saved_limits = self._read_totals(data.get("limits", {}))
         # Files saved before per-user limits existed have no "users".
         users = data.get("users", {})
         if not isinstance(users, dict):
@@ -193,6 +195,15 @@ class BudgetGuard:
             "extras": self._extras,
             "users": self._users,
             "saved": self._saved,
+            # Kept so "python -m credit_guard report" can show percentages.
+            "limits": {
+                name: value
+                for name, value in (
+                    ("daily", self.daily_limit),
+                    ("monthly", self.monthly_limit),
+                )
+                if self._is_amount(value)
+            },
         }
         # Write a temporary file first, then swap it in. If the program stops
         # halfway, the old file is still complete.

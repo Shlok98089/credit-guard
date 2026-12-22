@@ -195,6 +195,29 @@ for name, dollars in plan.items():
 
 It gives the monthly cost, a suggested daily limit and a suggested per-user limit. For a report and a plan together, run `python -m examples.demo_report` in the downloaded project folder.
 
+## Commands (no code needed)
+
+Plan your costs by answering a few simple questions:
+
+```powershell
+python -m credit_guard plan
+```
+
+```
+How many people use your app each day? [30]: 50
+How many questions does each person ask a day? [5]:
+```
+
+It shows the monthly cost and suggested daily and per-user limits. Word counts are turned into rough token counts, so treat the result as an estimate.
+
+See what you have spent. Run this in the folder that holds `credit_guard_spending.json`:
+
+```powershell
+python -m credit_guard report
+```
+
+For a file somewhere else, add `--file path/to/file.json`. The report only reads the file.
+
 ## Claude Code skill: safe-builder
 
 This project includes a skill that teaches Claude Code to build apps the safe way: Credit Guard for every call, test mode first, keys in `.env`, Haiku, spending limits, and asking you before going live.

@@ -184,6 +184,34 @@ for name, dollars in plan.items():
 
 It gives the monthly cost, a suggested daily limit and a suggested per-user limit. For a report and a plan together, run `python -m examples.demo_report`.
 
+## Claude Code skill: safe-builder
+
+This project includes a skill that teaches Claude Code to build apps the safe way: Credit Guard for every call, test mode first, keys in `.env`, Haiku, spending limits, and asking you before going live.
+
+Install it by copying the folder into `~/.claude/skills/`. Run these from the Credit Guard folder.
+
+Windows (PowerShell):
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills"
+```
+
+```powershell
+Copy-Item -Recurse -Force skills\safe-builder "$HOME\.claude\skills\"
+```
+
+Mac or Linux:
+
+```bash
+mkdir -p ~/.claude/skills && cp -r skills/safe-builder ~/.claude/skills/
+```
+
+Start a new Claude Code session, open your app's folder, and ask for example:
+
+> Build me a study helper that answers students' Python questions using Claude. My Credit Guard project is in D:\projects\credit-guard. Expect 30 students a day.
+
+You can also type `/safe-builder` to use the skill directly. If you update the skill, copy it again.
+
 ## Safety
 
 - **Keys are never written in code.** They go in `.env` only.
@@ -213,3 +241,4 @@ python -m pytest
 - `credit_guard/` - the library
 - `tests/` - tests (they never call the real API)
 - `examples/` - small demo scripts
+- `skills/` - the safe-builder skill for Claude Code

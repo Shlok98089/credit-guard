@@ -1,6 +1,8 @@
 # credit-guard
 
-A Python project. It is just getting started.
+Credit Guard is a Python library that protects student builders' Claude API credits. It tracks the cost of every API call, enforces daily/monthly budgets and per-user limits, and has a test mode with fake responses so you can build without spending credits.
+
+The project is just getting started.
 
 ## Folders
 

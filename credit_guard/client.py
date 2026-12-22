@@ -1,0 +1,80 @@
+"""Ask Claude questions, but only when the budget allows it."""
+
+import math
+import os
+
+from credit_guard.pricing import calculate_cost
+
+CHARS_PER_TOKEN = 4  # a rough rule of thumb, not an exact count
+
+
+class GuardedClient:
+    """A Claude client that checks a BudgetGuard before every call."""
+
+    def __init__(self, budget, model="claude-haiku-5-5", test_mode=True):
+        self.budget = budget
+        self.model = model
+        self.test_mode = test_mode
+        self._claude = None  # the real connection, made only when needed
+
+    def ask(self, prompt, max_tokens=300):
+        """Return Claude's reply as text. Raises BudgetExceededError if too costly."""
+        # 1. Guess the cost, assuming the reply uses every token allowed.
+        estimated_input = math.ceil(len(prompt) / CHARS_PER_TOKEN)
+        estimate = calculate_cost(self.model, estimated_input, max_tokens)
+
+        # 2. Stop here if it does not fit in the budget.
+        self.budget.check(estimate)
+
+        # 3. Get a reply, fake or real.
+        if self.test_mode:
+            text, input_tokens, output_tokens = self._fake_reply(
+                estimated_input, max_tokens
+            )
+        else:
+            text, input_tokens, output_tokens = self._real_reply(prompt, max_tokens)
+
+        # 4. Write down what it actually cost.
+        self.budget.record(calculate_cost(self.model, input_tokens, output_tokens))
+        return text
+
+    def _fake_reply(self, input_tokens, max_tokens):
+        # Pretend the reply used all of max_tokens: the most it could cost.
+        return "[test mode] This is a fake reply.", input_tokens, max_tokens
+
+    def _real_reply(self, prompt, max_tokens):
+        if self._claude is None:
+            self._claude = self._connect()
+
+        options = {}
+        if self.model == "claude-haiku-5-5":
+            # Thinking uses up max_tokens and costs money, so turn it off.
+            options["thinking"] = {"type": "disabled"}
+
+        response = self._claude.messages.create(
+            model=self.model,
+            max_tokens=max_tokens,
+            messages=[{"role": "user", "content": prompt}],
+            **options,
+        )
+
+        # A reply is a list of blocks. Keep only the text ones.
+        text = "".join(block.text for block in response.content if block.type == "text")
+        if response.stop_reason == "refusal":
+            text = "[Claude declined to answer this request.]"
+        return text, response.usage.input_tokens, response.usage.output_tokens
+
+    def _connect(self):
+        # Imported here so that test mode works without these libraries.
+        import anthropic
+        from dotenv import find_dotenv, load_dotenv
+
+        # Look for .env in the folder you run your program from (or above it).
+        load_dotenv(find_dotenv(usecwd=True))
+        api_key = os.environ.get("ANTHROPIC_API_KEY")
+        if not api_key:
+            raise RuntimeError(
+                "ANTHROPIC_API_KEY is missing. Copy .env.example to .env "
+                "and put your key in it."
+            )
+        return anthropic.Anthropic(api_key=api_key)

@@ -47,7 +47,7 @@ class BudgetGuard:
         """Raise BudgetExceededError if this cost does not fit. Records nothing."""
         self._reject_negative(cost)
         self._reject_bad_user(user)
-        self._check_limit("Daily", self.spent_today(), cost, self._limit_today())
+        self._check_limit("Daily", self.spent_today(), cost, self.limit_today())
         self._check_limit("Monthly", self.spent_this_month(), cost, self.monthly_limit)
         if user is not None and self.per_user_daily_limit is not None:
             self._check_limit(
@@ -100,7 +100,16 @@ class BudgetGuard:
         if user is not None and (not isinstance(user, str) or not user):
             raise ValueError("User must be a non-empty piece of text.")
 
-    def _limit_today(self):
+    def users_today(self):
+        """Return {user: dollars spent today}."""
+        return dict(self._users.get(self._day_key(), {}))
+
+    def extra_log(self):
+        """Return every emergency override, oldest first."""
+        return [dict(entry) for entry in self._extras]
+
+    def limit_today(self):
+        """Today's daily limit, including any emergency extra."""
         today = self._day_key()
         extra = sum(e["amount"] for e in self._extras if e["date"] == today)
         return self.daily_limit + extra

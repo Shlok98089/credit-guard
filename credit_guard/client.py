@@ -17,14 +17,14 @@ class GuardedClient:
         self.test_mode = test_mode
         self._claude = None  # the real connection, made only when needed
 
-    def ask(self, prompt, max_tokens=300):
+    def ask(self, prompt, max_tokens=300, user=None):
         """Return Claude's reply as text. Raises BudgetExceededError if too costly."""
         # 1. Guess the cost, assuming the reply uses every token allowed.
         estimated_input = math.ceil(len(prompt) / CHARS_PER_TOKEN)
         estimate = calculate_cost(self.model, estimated_input, max_tokens)
 
         # 2. Stop here if it does not fit in the budget.
-        self.budget.check(estimate)
+        self.budget.check(estimate, user=user)
 
         # 3. Get a reply, fake or real.
         if self.test_mode:
@@ -35,7 +35,8 @@ class GuardedClient:
             text, input_tokens, output_tokens = self._real_reply(prompt, max_tokens)
 
         # 4. Write down what it actually cost.
-        self.budget.record(calculate_cost(self.model, input_tokens, output_tokens))
+        cost = calculate_cost(self.model, input_tokens, output_tokens)
+        self.budget.record(cost, user=user)
         return text
 
     def _fake_reply(self, input_tokens, max_tokens):

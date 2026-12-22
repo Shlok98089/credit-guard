@@ -10,6 +10,10 @@ class BudgetExceededError(Exception):
     """Raised when a cost would go over a budget limit."""
 
 
+class UserLimitExceededError(BudgetExceededError):
+    """Raised when one user would go over their own daily limit."""
+
+
 class SpendingFileError(Exception):
     """Raised when the spending file exists but cannot be understood."""
 
@@ -17,9 +21,17 @@ class SpendingFileError(Exception):
 class BudgetGuard:
     """Keep track of spending and compare it with two limits (US dollars)."""
 
-    def __init__(self, daily_limit, monthly_limit, path=None, today=date.today):
+    def __init__(
+        self,
+        daily_limit,
+        monthly_limit,
+        path=None,
+        today=date.today,
+        per_user_daily_limit=None,
+    ):
         self.daily_limit = daily_limit
         self.monthly_limit = monthly_limit
+        self.per_user_daily_limit = per_user_daily_limit  # None means no limit
         # Where to save spending. With no path it is kept in memory only.
         self.path = path
         # A function that returns today's date. Tests pass in a fake one.
@@ -27,21 +39,35 @@ class BudgetGuard:
         self._daily = {}  # "2026-01-15" -> dollars
         self._monthly = {}  # "2026-01" -> dollars
         self._extras = []  # log of emergency overrides
+        self._users = {}  # "2026-01-15" -> {user name: dollars}
         if path is not None:
             self._load()
 
-    def check(self, cost):
+    def check(self, cost, user=None):
         """Raise BudgetExceededError if this cost does not fit. Records nothing."""
         self._reject_negative(cost)
+        self._reject_bad_user(user)
         self._check_limit("Daily", self.spent_today(), cost, self._limit_today())
         self._check_limit("Monthly", self.spent_this_month(), cost, self.monthly_limit)
+        if user is not None and self.per_user_daily_limit is not None:
+            self._check_limit(
+                f"User '{user}' daily",
+                self.spent_by_user(user),
+                cost,
+                self.per_user_daily_limit,
+                UserLimitExceededError,
+            )
 
-    def record(self, cost):
+    def record(self, cost, user=None):
         """Add a cost that has been spent, even if it goes over a limit."""
         self._reject_negative(cost)
+        self._reject_bad_user(user)
         day, month = self._day_key(), self._month_key()
         self._daily[day] = self._daily.get(day, 0) + cost
         self._monthly[month] = self._monthly.get(month, 0) + cost
+        if user is not None:
+            users = self._users.setdefault(day, {})
+            users[user] = users.get(user, 0) + cost
         if self.path is not None:
             self._save()
 
@@ -65,6 +91,14 @@ class BudgetGuard:
 
     def spent_this_month(self):
         return self._monthly.get(self._month_key(), 0)
+
+    def spent_by_user(self, user):
+        """What this user has spent today."""
+        return self._users.get(self._day_key(), {}).get(user, 0)
+
+    def _reject_bad_user(self, user):
+        if user is not None and (not isinstance(user, str) or not user):
+            raise ValueError("User must be a non-empty piece of text.")
 
     def _limit_today(self):
         today = self._day_key()
@@ -93,6 +127,11 @@ class BudgetGuard:
         self._monthly = self._read_totals(data.get("monthly"))
         # Files saved before overrides existed have no "extras".
         self._extras = self._read_extras(data.get("extras", []))
+        # Files saved before per-user limits existed have no "users".
+        users = data.get("users", {})
+        if not isinstance(users, dict):
+            raise self._broken_file()
+        self._users = {day: self._read_totals(names) for day, names in users.items()}
 
     def _read_extras(self, extras):
         if not isinstance(extras, list):
@@ -128,6 +167,7 @@ class BudgetGuard:
             "daily": self._daily,
             "monthly": self._monthly,
             "extras": self._extras,
+            "users": self._users,
         }
         # Write a temporary file first, then swap it in. If the program stops
         # halfway, the old file is still complete.
@@ -140,11 +180,13 @@ class BudgetGuard:
         if cost < 0:
             raise ValueError("Cost cannot be negative.")
 
-    def _check_limit(self, name, spent, cost, limit):
+    def _check_limit(
+        self, name, spent, cost, limit, error=BudgetExceededError
+    ):
         # Computers add decimals slightly wrong (0.1 + 0.2 is a bit over 0.3),
         # so round before comparing.
         if round(spent + cost, 10) > limit:
-            raise BudgetExceededError(
+            raise error(
                 f"{name} budget exceeded: spent ${spent:.6f}, "
-                f"this call costs ${cost:.6f}, limit is ${limit:.2f}."
+                f"this call costs ${cost:.6f}, limit is ${limit:.6f}."
             )

@@ -2,7 +2,7 @@
 
 import pytest
 
-from credit_guard.budget import BudgetExceededError, BudgetGuard
+from credit_guard.budget import BudgetExceededError, BudgetGuard, UserLimitExceededError
 from credit_guard.client import GuardedClient
 
 
@@ -45,3 +45,13 @@ def test_blocked_call_gets_no_reply_and_costs_nothing(monkeypatch):
     with pytest.raises(BudgetExceededError):
         client.ask("Hello")
     assert budget.spent_today() == 0
+
+
+def test_ask_passes_the_user_to_the_budget():
+    budget = BudgetGuard(1.00, 10.00, per_user_daily_limit=0.0002)
+    client = GuardedClient(budget)
+    client.ask("Hello", user="asha")
+    assert budget.spent_by_user("asha") > 0
+    with pytest.raises(UserLimitExceededError):
+        client.ask("Hello", user="asha")
+    client.ask("Hello", user="ben")

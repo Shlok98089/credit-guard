@@ -3,7 +3,12 @@ from datetime import date
 
 import pytest
 
-from credit_guard.budget import BudgetExceededError, BudgetGuard, SpendingFileError
+from credit_guard.budget import (
+    BudgetExceededError,
+    BudgetGuard,
+    SpendingFileError,
+    UserLimitExceededError,
+)
 
 
 class FakeCalendar:
@@ -171,3 +176,51 @@ def test_bad_extra_is_rejected(calendar, amount, reason):
         guard.allow_extra(amount, reason)
     with pytest.raises(BudgetExceededError):
         guard.check(1.01)
+
+
+def make_user_guard(calendar, path=None):
+    return BudgetGuard(
+        10.00, 100.00, path=path, today=calendar.today, per_user_daily_limit=1.00
+    )
+
+
+def test_one_user_blocked_while_another_works(calendar):
+    guard = make_user_guard(calendar)
+    guard.record(1.00, user="asha")
+    with pytest.raises(UserLimitExceededError, match="asha"):
+        guard.check(0.10, user="asha")
+    guard.check(0.10, user="ben")  # no error
+    assert guard.spent_today() == 1.00  # users count towards the total
+
+
+def test_user_error_is_a_budget_error():
+    assert issubclass(UserLimitExceededError, BudgetExceededError)
+
+
+def test_user_limit_resets_next_day(calendar):
+    guard = make_user_guard(calendar)
+    guard.record(1.00, user="asha")
+    calendar.day = date(2026, 1, 16)
+    assert guard.spent_by_user("asha") == 0
+    guard.check(1.00, user="asha")
+
+
+def test_user_totals_survive_restart(calendar, tmp_path):
+    path = tmp_path / "spending.json"
+    make_user_guard(calendar, path).record(1.00, user="asha")
+    guard = make_user_guard(calendar, path)
+    assert guard.spent_by_user("asha") == 1.00
+    with pytest.raises(UserLimitExceededError):
+        guard.check(0.10, user="asha")
+
+
+def test_file_saved_before_users_existed_still_loads(calendar, tmp_path):
+    path = tmp_path / "spending.json"
+    path.write_text('{"daily": {}, "monthly": {}}', encoding="utf-8")
+    assert make_user_guard(calendar, path).spent_by_user("asha") == 0
+
+
+@pytest.mark.parametrize("user", ["", 7])
+def test_bad_user_is_rejected(calendar, user):
+    with pytest.raises(ValueError):
+        make_user_guard(calendar).record(0.10, user=user)

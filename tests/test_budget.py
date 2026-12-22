@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from credit_guard.budget import BudgetExceededError, BudgetGuard
+from credit_guard.budget import BudgetExceededError, BudgetGuard, SpendingFileError
 
 
 class FakeCalendar:
@@ -79,3 +79,45 @@ def test_negative_cost_is_rejected(calendar):
     with pytest.raises(ValueError):
         guard.record(-1)
     assert guard.spent_today() == 0
+
+
+def make_saved_guard(calendar, path):
+    return BudgetGuard(1.00, 10.00, path=path, today=calendar.today)
+
+
+def test_totals_survive_a_new_guard(calendar, tmp_path):
+    path = tmp_path / "spending.json"
+    make_saved_guard(calendar, path).record(0.25)
+    make_saved_guard(calendar, path).record(0.50)
+
+    guard = make_saved_guard(calendar, path)
+    assert guard.spent_today() == 0.75
+    assert guard.spent_this_month() == 0.75
+
+
+def test_missing_file_starts_at_zero(calendar, tmp_path):
+    path = tmp_path / "spending.json"
+    guard = make_saved_guard(calendar, path)
+    assert guard.spent_today() == 0
+    assert guard.spent_this_month() == 0
+    assert not path.exists()  # nothing is written until something is recorded
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "",
+        "not json",
+        "[]",
+        "{}",
+        '{"daily": {"2026-01-15": "a lot"}, "monthly": {}}',
+        '{"daily": {"2026-01-15": -5}, "monthly": {}}',
+        '{"daily": {"2026-01-15": NaN}, "monthly": {}}',
+    ],
+)
+def test_broken_file_gives_clear_error(calendar, tmp_path, content):
+    path = tmp_path / "spending.json"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(SpendingFileError, match="is broken"):
+        make_saved_guard(calendar, path)
+    assert path.read_text(encoding="utf-8") == content  # left untouched

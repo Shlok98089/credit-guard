@@ -18,3 +18,7 @@ venv/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Saved spending (your own usage data)
+credit_guard_spending.json
+credit_guard_spending.json.tmp

@@ -1,0 +1,20 @@
+# Secrets (API keys live here)
+.env
+.env.*
+!.env.example
+
+# Python cache and build files
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+
+# Test and tool caches
+.pytest_cache/
+.coverage
+htmlcov/

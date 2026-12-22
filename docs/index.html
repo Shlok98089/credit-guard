@@ -209,12 +209,10 @@ while True:
 
 <section id="install">
   <h2>Install</h2>
-  <p>You need Python 3.10 or newer. Download the project, then run these one at a time inside its folder.</p>
-<pre><code>git clone https://github.com/YOUR-USERNAME/credit-guard.git
-cd credit-guard
-pip install -r requirements.txt</code></pre>
+  <p>You need Python 3.10 or newer and Git.</p>
+<pre><code>pip install git+https://github.com/Shlok98089/credit-guard</code></pre>
   <h3>Quick start (test mode, free)</h3>
-  <p class="muted">Save this as <code>quickstart.py</code> in the project folder and run <code>python quickstart.py</code>.</p>
+  <p class="muted">Save this as <code>quickstart.py</code> and run <code>python quickstart.py</code>.</p>
 <pre><code>from credit_guard.budget import BudgetExceededError, BudgetGuard
 from credit_guard.client import GuardedClient
 
@@ -226,7 +224,7 @@ try:
 except BudgetExceededError as error:
     print(f"Blocked: {error}")</code></pre>
   <h3>Add the Claude Code skill</h3>
-  <p class="muted">Windows (PowerShell):</p>
+  <p class="muted">First download the project with <code>git clone https://github.com/Shlok98089/credit-guard.git</code> and open the <code>credit-guard</code> folder. Windows (PowerShell):</p>
 <pre><code>New-Item -ItemType Directory -Force "$HOME\.claude\skills"
 Copy-Item -Recurse -Force skills\safe-builder "$HOME\.claude\skills\"</code></pre>
   <p class="muted">Mac or Linux:</p>
@@ -237,8 +235,7 @@ Copy-Item -Recurse -Force skills\safe-builder "$HOME\.claude\skills\"</code></pr
 </main>
 
 <footer class="muted">
-  <!-- Replace YOUR-USERNAME here and in the Install section. -->
-  <a href="https://github.com/YOUR-USERNAME/credit-guard">Credit Guard on GitHub</a>
+  <a href="https://github.com/Shlok98089/credit-guard">Credit Guard on GitHub</a>
 </footer>
 
 </div>

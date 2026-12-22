@@ -6,6 +6,10 @@ Credit Guard is a Python library that protects student builders' Claude API cred
 
 Every call to Claude costs a little money. One bug in a loop, or a few keen users, can use up a student's credits before the project is even finished. Credit Guard checks the price **before** each call, and blocks the call if it would go over your budget.
 
+## Who is it for
+
+Students and small builders using Claude API credits, for example from Claude Builder Clubs or hackathons. Big companies already have gateways like LiteLLM. Credit Guard is deliberately lightweight, for beginners.
+
 ## Features
 
 - Works out the cost of each call (Haiku, Sonnet and Opus)
@@ -19,27 +23,31 @@ Every call to Claude costs a little money. One bug in a loop, or a few keen user
 
 ## Install
 
-You need Python 3.10 or newer. Get this project folder, open a terminal inside it, and run these one at a time.
-
-Windows (PowerShell):
+You need Python 3.10 or newer and [Git](https://git-scm.com/).
 
 ```powershell
-python -m venv .venv
+pip install git+https://github.com/Shlok98089/credit-guard
+```
+
+To keep it separate from your other projects, first create a virtual environment with `python -m venv .venv`, then switch it on with `.venv\Scripts\Activate.ps1` (Windows) or `source .venv/bin/activate` (Mac or Linux).
+
+To run the demos and tests, download the whole project too:
+
+```powershell
+git clone https://github.com/Shlok98089/credit-guard.git
 ```
 
 ```powershell
-.venv\Scripts\Activate.ps1
+cd credit-guard
 ```
 
 ```powershell
-pip install -r requirements.txt
+pip install -e ".[dev]"
 ```
-
-On Mac or Linux, use `source .venv/bin/activate` for the second step. If Windows refuses to run `Activate.ps1`, skip it and type `.venv\Scripts\python` wherever this page says `python`. In that case, install with `.venv\Scripts\python -m pip install -r requirements.txt`.
 
 ## Quick start (test mode, free)
 
-Save this as `quickstart.py` in the project folder:
+Save this as `quickstart.py`:
 
 ```python
 from credit_guard.budget import BudgetExceededError, BudgetGuard
@@ -58,7 +66,7 @@ except BudgetExceededError as error:
 python quickstart.py
 ```
 
-You will see a fake reply and a pretend cost. Want to see blocking? Run the demo:
+You will see a fake reply and a pretend cost. Want to see blocking? Run this demo from the downloaded project folder:
 
 ```powershell
 python -m examples.demo_test_mode
@@ -69,14 +77,13 @@ python -m examples.demo_test_mode
 Live mode calls the real Claude and **spends real money**.
 
 1. Get an API key from the [Claude Console](https://platform.claude.com/).
-2. Copy the example file:
+2. In your project folder, create a file named `.env` with this line (see `.env.example`):
 
-   ```powershell
-   Copy-Item .env.example .env
+   ```
+   ANTHROPIC_API_KEY=your-key-here
    ```
 
-   (Mac or Linux: `cp .env.example .env`)
-3. Open `.env` and replace `your-key-here` with your key.
+3. Replace `your-key-here` with your key. Add `.env` to your `.gitignore` **before** your first commit.
 4. Turn test mode off, and save your spending to a file:
 
 ```python
@@ -87,6 +94,8 @@ budget = BudgetGuard(0.10, 1.00, path="credit_guard_spending.json")
 client = GuardedClient(budget, test_mode=False)
 print(client.ask("What is Python?", max_tokens=300))
 ```
+
+> **Note:** live mode has been tested against a mock (pretend) server, not yet the real Claude API.
 
 Start with small limits. The default model is Haiku (`claude-haiku-5-5`), the cheapest one.
 
@@ -182,13 +191,13 @@ for name, dollars in plan.items():
     print(f"{name}: ${dollars:.4f}")
 ```
 
-It gives the monthly cost, a suggested daily limit and a suggested per-user limit. For a report and a plan together, run `python -m examples.demo_report`.
+It gives the monthly cost, a suggested daily limit and a suggested per-user limit. For a report and a plan together, run `python -m examples.demo_report` in the downloaded project folder.
 
 ## Claude Code skill: safe-builder
 
 This project includes a skill that teaches Claude Code to build apps the safe way: Credit Guard for every call, test mode first, keys in `.env`, Haiku, spending limits, and asking you before going live.
 
-Install it by copying the folder into `~/.claude/skills/`. Run these from the Credit Guard folder.
+Install it by copying the folder into `~/.claude/skills/`. Run these from the downloaded Credit Guard folder.
 
 Windows (PowerShell):
 
@@ -208,16 +217,16 @@ mkdir -p ~/.claude/skills && cp -r skills/safe-builder ~/.claude/skills/
 
 Start a new Claude Code session, open your app's folder, and ask for example:
 
-> Build me a study helper that answers students' Python questions using Claude. My Credit Guard project is in D:\projects\credit-guard. Expect 30 students a day.
+> Build me a study helper that answers students' Python questions using Claude. Expect 30 students a day.
 
 You can also type `/safe-builder` to use the skill directly. If you update the skill, copy it again.
 
 ## Safety
 
 - **Keys are never written in code.** They go in `.env` only.
-- **Git ignores `.env`**, so your key is not uploaded. `.env.example` holds no real key.
+- **Keep `.env` out of git.** This project's `.gitignore` already lists it; add it to yours too. `.env.example` holds no real key.
 - **Never share your key** in chats, screenshots or GitHub issues. If it leaks, delete it in the Claude Console and make a new one.
-- **Git also ignores `credit_guard_spending.json` and `credit_guard_cache.json`.** The cache holds replies to your users' questions. If you choose other file names, add them to `.gitignore`.
+- **Keep `credit_guard_spending.json` and `credit_guard_cache.json` out of git too.** The cache holds replies to your users' questions.
 
 ## Limits of Credit Guard
 
@@ -242,3 +251,18 @@ python -m pytest
 - `tests/` - tests (they never call the real API)
 - `examples/` - small demo scripts
 - `skills/` - the safe-builder skill for Claude Code
+
+## Built with Claude Code
+
+I designed the features, directed the build and tested it; Claude wrote most of the code.
+
+## Roadmap
+
+- A test against the real Claude API
+- Chat history and system prompt support
+- A release on PyPI
+- Version 2, "Credit Guard for Clubs": one shared key, a budget per member, and a report for the club organiser
+
+## License
+
+[MIT](LICENSE)

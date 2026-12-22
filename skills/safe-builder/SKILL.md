@@ -11,9 +11,13 @@ Explain what you do in simple English. The user may be a beginner.
 
 ## First: get Credit Guard
 
-Look for a `credit_guard/` folder in the project. If it is missing, ask the user where their Credit Guard project is, then copy its `credit_guard/` folder into this project. Do not write your own imitation of it.
+Check whether `credit_guard` can already be imported. If it cannot, install it in the project's virtual environment:
 
-Live mode also needs `anthropic` and `python-dotenv` in `requirements.txt`.
+```bash
+pip install git+https://github.com/Shlok98089/credit-guard
+```
+
+Add `credit-guard @ git+https://github.com/Shlok98089/credit-guard` to `requirements.txt`. If the install fails, tell the user. Do not write your own imitation of it.
 
 ## Rules
 

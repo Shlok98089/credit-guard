@@ -9,7 +9,7 @@ description = "Protect your Claude API credits: budgets, per-user limits and a f
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "Shlok Prajapati" }]
+authors = [{ name = "Shlok98089" }]
 requires-python = ">=3.10"
 dependencies = ["anthropic", "python-dotenv"]
 
